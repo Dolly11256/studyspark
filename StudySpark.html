@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StudySpark — Study smarter, not longer</title>
+    <meta name="description" content="Flashcards, quizzes, and a focus timer built for how teens actually study." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg: #F8F6F1;
+            --surface: #FFFFFF;
+            --surface2: #F0EDEA;
+            --text: #1E1B2E;
+            --dim: #8B8680;
+        }
+
+        [data-theme="dark"] {
+            --bg: #1E1B2E;
+            --surface: #2A2639;
+            --surface2: #3A3649;
+            --text: #F8F6F1;
+            --dim: #A09899;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .flip-card {
+            perspective: 1000px;
+            width: 100%;
+            height: 280px;
+            cursor: pointer;
+        }
+
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .flip-card.flipped .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .flip-card-front,
+        .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            border-radius: 16px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: 500;
+            line-height: 1.5;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .flip-card-front {
+            background-color: var(--surface);
+            color: var(--text);
+            border: 2px solid var(--surface2);
+        }
+
+        .flip-card-back {
+            background-color: #7C5CFF;
+            color: white;
+            transform: rotateY(180deg);
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bg: 'var(--bg)',
+                        surface: 'var(--surface)',
+                        surface2: 'var(--surface2)',
+                        ink: '#1E1B2E',
+                        text: 'var(--text)',
+                        dim: 'var(--dim)',
+                        accent: '#7C5CFF',
+                        coral: '#FF6B5B',
+                        good: '#4ADE80',
+                    },
+                    fontFamily: {
+                        display: ['"Space Grotesk"', 'sans-serif'],
+                        body: ['Inter', 'sans-serif'],
+                    },
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-bg text-text font-body antialiased">
+    <div id="root"></div>
+    <script>
+        const STORAGE_KEYS = {
+            PROFILE: 'studyspark_profile',
+            DECKS: 'studyspark_decks',
+            THEME: 'studyspark_theme',
+            ONBOARDED: 'studyspark_onboarded',
+            STREAK_DATA: 'studyspark_streak_data',
+        };
+
+        const storage = {
+            getProfile: () => {
+                const data = localStorage.getItem(STORAGE_KEYS.PROFILE);
+                return data ? JSON.parse(data) : null;
+            },
+            setProfile: (profile) => {
+                localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+            },
+            getDecks: () => {
+                const data = localStorage.getItem(STORAGE_KEYS.DECKS);
+                return data ? JSON.parse(data) : [];
+            },
+            setDecks: (decks) => {
+                localStorage.setItem(STORAGE_KEYS.DECKS, JSON.stringify(decks));
+            },
+            getTheme: () => {
+                return localStorage.getItem(STORAGE_KEYS.THEME) || 'light';
+            },
+            setTheme: (theme) => {
+                localStorage.setItem(STORAGE_KEYS.THEME, theme);
+            },
+            hasOnboarded: () => {
+                return localStorage.getItem(STORAGE_KEYS.ONBOARDED) === 'true';
+            },
+            setOnboarded: () => {
+                localStorage.setItem(STORAGE_KEYS.ONBOARDED, 'true');
+            },
+            getStreakData: () => {
+                const data = localStorage.getItem(STORAGE_KEYS.STREAK_DATA);
+                return data ? JSON.parse(data) : { currentStreak: 0, activities: [] };
+            },
+            updateStreakData: (data) => {
+                localStorage.setItem(STORAGE_KEYS.STREAK_DATA, JSON.stringify(data));
+            },
+        };
+
+        const SAMPLE_DECKS = [
+            {
+                id: 'sample-1',
+                name: 'Biology: Cell Structure',
+                description: 'Learn the parts of a cell and their functions',
+                cards: [
+                    { id: '1', front: 'What is the powerhouse of the cell?', back: 'Mitochondria' },
+                    { id: '2', front: 'What does the nucleus contain?', back: 'DNA and genetic material' },
+                    { id: '3', front: 'Which organelle is responsible for photosynthesis?', back: 'Chloroplast' },
+                    { id: '4', front: 'What is the function of ribosomes?', back: 'Protein synthesis' },
+                ],
+            },
+            {
+                id: 'sample-2',
+                name: 'Spanish: Common Phrases',
+                description: 'Essential Spanish phrases for beginners',
+                cards: [
+                    { id: '1', front: 'Hello', back: 'Hola' },
+                    { id: '2', front: 'Thank you', back: 'Gracias' },
+                    { id: '3', front: 'How are you?', back: '¿Cómo estás?' },
+                    { id: '4', front: 'Goodbye', back: 'Adiós' },
+                ],
+            },
+        ];
+
+        const AVATARS = ['👨‍🎓', '👩‍🎓', '🧑‍💻', '👨‍💼', '👩‍💼'];
+        const STUDY_TIPS = ['💡 Test yourself before looking at answers', '📅 Study a little every day', '⏱️ Use the 25-min focus timer', '🔄 Review what you struggled with'];
+
+        let appState = {
+            profile: storage.getProfile(),
+            currentScreen: 'dashboard',
+            theme: storage.getTheme(),
+            onboarded: storage.hasOnboarded(),
+            decks: storage.getDecks(),
+            selectedDeck: null,
+            mode: 'list',
+        };
+
+        function initApp() {
+            if (!appState.profile && appState.decks.length === 0) {
+                storage.setDecks(SAMPLE_DECKS);
+                appState.decks = SAMPLE_DECKS;
+            }
+
+            document.documentElement.setAttribute('data-theme', appState.theme);
+
+            if (!appState.profile) {
+                renderAuth();
+            } else if (!appState.onboarded) {
+                renderOnboarding();
+            } else {
+                renderApp();
+            }
+        }
+
+        function renderAuth() {
+            let selectedAvatar = AVATARS[0];
+            const root = document.getElementById('root');
+
+            root.innerHTML = `
+                <div class="min-h-screen bg-gradient-to-br from-accent to-coral flex items-center justify-center p-4">
+                    <div class="bg-white dark:bg-surface rounded-2xl shadow-2xl max-w-md w-full p-8">
+                        <h1 class="text-4xl font-display font-bold text-center mb-2 text-ink">StudySpark ⚡</h1>
+                        <p class="text-center text-dim mb-8">Study smarter, not longer</p>
+
+                        <form id="authForm" class="space-y-6">
+                            <div>
+                                <label class="block text-sm font-semibold text-ink mb-2">What's your name?</label>
+                                <input type="text" id="nameInput" placeholder="Enter your name..." class="w-full px-4 py-3 rounded-lg border-2 border-surface2 bg-bg focus:outline-none focus:border-accent text-ink" />
+                                <p id="error" class="text-coral text-sm mt-1" style="display:none;"></p>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-semibold text-ink mb-3">Pick your avatar</label>
+                                <div class="grid grid-cols-5 gap-2">
+                                    ${AVATARS.map(avatar => `<button type="button" class="avatar-btn p-3 rounded-lg text-2xl" data-avatar="${avatar}">${avatar}</button>`).join('')}
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full bg-gradient-to-r from-accent to-coral text-white font-bold py-3 rounded-lg">Get Started</button>
+                        </form>
+                    </div>
+                </div>
+            `;
+
+            document.querySelector('[data-avatar="👨‍🎓"]').classList.add('bg-accent', 'ring-2', 'ring-offset-2', 'ring-accent');
+
+            document.querySelectorAll('.avatar-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    document.querySelectorAll('.avatar-btn').forEach(b => b.classList.remove('bg-accent', 'ring-2', 'ring-offset-2', 'ring-accent'));
+                    selectedAvatar = btn.dataset.avatar;
+                    btn.classList.add('bg-accent', 'ring-2', 'ring-offset-2', 'ring-accent');
+                });
+            });
+
+            document.getElementById('authForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('nameInput').value.trim();
+                if (!name) {
+                    document.getElementById('error').textContent = 'Please enter your name';
+                    document.getElementById('error').style.display = 'block';
+                    return;
+                }
+                appState.profile = { name, avatar: selectedAvatar };
+                storage.setProfile(appState.profile);
+                renderOnboarding();
+            });
+        }
+
+        function renderOnboarding() {
+            const steps = [
+                { title: 'Welcome to StudySpark! 👋', description: 'Study smarter with flashcards, quizzes, and a focus timer.', emoji: '⚡' },
+                { title: 'Create or study flashcard decks 📚', description: 'Add your own cards or use our sample decks.', emoji: '🃏' },
+                { title: 'Take quizzes 🧠', description: 'Auto-generate quizzes from your cards.', emoji: '✅' },
+                { title: 'Track your streak 🔥', description: 'Study every day and unlock badges!', emoji: '📊' },
+            ];
+
+            let step = 0;
+            const root = document.getElementById('root');
+
+            function render() {
+                const current = steps[step];
+                const progress = ((step + 1) / steps.length) * 100;
+
+                root.innerHTML = `
+                    <div class="min-h-screen bg-gradient-to-br from-accent via-purple-500 to-coral flex items-center justify-center p-4">
+                        <div class="max-w-md w-full">
+                            <div class="mb-8"><div class="h-1 bg-white/30 rounded-full overflow-hidden"><div class="h-full bg-white" style="width: ${progress}%"></div></div></div>
+                            <div class="bg-white dark:bg-surface rounded-2xl shadow-2xl p-8 text-center">
+                                <div class="text-6xl mb-6">${current.emoji}</div>
+                                <h2 class="text-2xl font-bold text-ink mb-3">${current.title}</h2>
+                                <p class="text-dim mb-8">${current.description}</p>
+                                <div class="flex gap-3">
+                                    <button id="backBtn" class="flex-1 px-4 py-2 rounded-lg bg-surface2 text-ink font-semibold" ${step === 0 ? 'disabled' : ''}>Back</button>
+                                    <button id="nextBtn" class="flex-1 px-4 py-2 rounded-lg bg-gradient-to-r from-accent to-coral text-white font-semibold">${step === steps.length - 1 ? "Let's Go! 🚀" : 'Next'}</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                document.getElementById('backBtn').addEventListener('click', () => { if (step > 0) { step--; render(); } });
+                document.getElementById('nextBtn').addEventListener('click', () => {
+                    if (step === steps.length - 1) {
+                        appState.onboarded = true;
+                        storage.setOnboarded();
+                        renderApp();
+                    } else {
+                        step++;
+                        render();
+                    }
+                });
+            }
+
+            render();
+        }
+
+        function renderApp() {
+            const root = document.getElementById('root');
+            const decks = appState.decks;
+            const streakData = storage.getStreakData();
+
+            let screenHTML = '';
+
+            if (appState.currentScreen === 'dashboard') {
+                screenHTML = `
+                    <div class="max-w-4xl mx-auto px-4 py-8 pb-20">
+                        <h1 class="text-3xl font-bold text-ink mb-2">Welcome, ${appState.profile.name}! ${appState.profile.avatar}</h1>
+                        <p class="text-dim mb-8">Ready to study smarter?</p>
+
+                        <div class="bg-gradient-to-br from-accent to-coral text-white rounded-xl p-6 mb-8">
+                            <p class="text-white/80 text-sm">Current Streak</p>
+                            <p class="text-4xl font-bold">${streakData.currentStreak || 0} days 🔥</p>
+                        </div>
+
+                        <h2 class="text-2xl font-bold text-ink mb-4">Your Decks (${decks.length})</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            ${decks.length === 0 ? '<p class="text-dim">No decks yet. Create your first one!</p>' : decks.map(deck => `
+                                <div class="bg-surface dark:bg-surface2 rounded-xl p-6 border border-surface2">
+                                    <h3 class="font-bold text-ink text-lg mb-1">${deck.name}</h3>
+                                    <p class="text-dim text-sm mb-4">${deck.description}</p>
+                                    <p class="text-accent font-semibold">${(deck.cards || []).length} cards</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            } else if (appState.currentScreen === 'flashcards') {
+                if (appState.mode === 'list') {
+                    screenHTML = `
+                        <div class="max-w-4xl mx-auto px-4 py-8">
+                            <div class="flex justify-between items-center mb-8">
+                                <h1 class="text-3xl font-bold text-ink">Flashcards</h1>
+                                <button onclick="app.createDeck()" class="px-6 py-3 bg-accent text-white font-bold rounded-lg">+ New Deck</button>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                ${decks.map(deck => `
+                                    <div class="bg-surface dark:bg-surface2 rounded-xl p-6">
+                                        <h3 class="font-bold text-ink text-lg mb-1">${deck.name}</h3>
+                                        <p class="text-dim text-sm mb-4">${deck.description}</p>
+                                        <div class="flex gap-2">
+                                            <button onclick="app.viewDeck('${deck.id}')" class="flex-1 px-4 py-2 bg-accent text-white rounded-lg font-semibold">Study</button>
+                                            <button onclick="app.deleteDeck('${deck.id}')" class="px-3 py-2 text-coral font-bold">✕</button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                } else if (appState.mode === 'view' && appState.selectedDeck) {
+                    const cards = appState.selectedDeck.cards || [];
+                    const currentCard = cards[0];
+                    screenHTML = `
+                        <div class="max-w-2xl mx-auto px-4 py-8">
+                            <button onclick="app.flashcardsMode('list')" class="mb-8 px-4 py-2 bg-surface2 text-ink font-semibold rounded-lg">← Back</button>
+                            <h1 class="text-3xl font-bold text-ink mb-8">${appState.selectedDeck.name}</h1>
+                            ${currentCard ? `
+                                <div class="mb-8" onclick="document.getElementById('flipCard').classList.toggle('flipped')">
+                                    <div class="flip-card" id="flipCard">
+                                        <div class="flip-card-inner">
+                                            <div class="flip-card-front"><span>${currentCard.front}</span></div>
+                                            <div class="flip-card-back"><span>${currentCard.back}</span></div>
+                                        </div>
+                                    </div>
+                                    <p class="text-center text-dim text-sm mt-4">Click to flip</p>
+                                </div>
+                            ` : '<p class="text-dim">No cards in this deck.</p>'}
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                ${cards.map(card => `
+                                    <div class="bg-surface dark:bg-surface2 rounded-xl p-4">
+                                        <p class="font-semibold text-ink">${card.front}</p>
+                                        <p class="text-dim text-sm">${card.back}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            } else if (appState.currentScreen === 'streak') {
+                screenHTML = `
+                    <div class="max-w-4xl mx-auto px-4 py-8">
+                        <h1 class="text-3xl font-bold text-ink mb-8">Your Streak 🔥</h1>
+                        <div class="bg-gradient-to-br from-accent to-coral text-white rounded-2xl p-8 mb-8">
+                            <div class="grid grid-cols-2 gap-8 text-center">
+                                <div>
+                                    <p class="text-white/80 mb-2">Current Streak</p>
+                                    <p class="text-4xl font-bold">${streakData.currentStreak || 0}</p>
+                                    <p class="text-sm text-white/70 mt-1">days</p>
+                                </div>
+                                <div>
+                                    <p class="text-white/80 mb-2">Total Activities</p>
+                                    <p class="text-4xl font-bold">${streakData.activities?.length || 0}</p>
+                                    <p class="text-sm text-white/70 mt-1">days</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-good/20 border-l-4 border-good rounded-lg p-6">
+                            <h3 class="font-bold text-good mb-2">Keep it up! 💪</h3>
+                            <p class="text-sm text-ink">Study every day to build your streak.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            root.innerHTML = `
+                <nav class="fixed bottom-0 left-0 right-0 bg-surface dark:bg-surface2 border-t border-surface2 flex justify-around px-2 py-2 z-40">
+                    <button onclick="switchScreen('dashboard')" class="flex flex-col items-center gap-1 px-3 py-2 text-xs font-semibold ${appState.currentScreen === 'dashboard' ? 'text-accent' : 'text-dim'}">🏠<span>Home</span></button>
+                    <button onclick="switchScreen('flashcards')" class="flex flex-col items-center gap-1 px-3 py-2 text-xs font-semibold ${appState.currentScreen === 'flashcards' ? 'text-accent' : 'text-dim'}">🃏<span>Cards</span></button>
+                    <button onclick="switchScreen('streak')" class="flex flex-col items-center gap-1 px-3 py-2 text-xs font-semibold ${appState.currentScreen === 'streak' ? 'text-accent' : 'text-dim'}">🔥<span>Streak</span></button>
+                    <button onclick="toggleTheme()" class="flex flex-col items-center gap-1 px-3 py-2 text-xs font-semibold text-dim">${appState.theme === 'light' ? '🌙' : '☀️'}</button>
+                </nav>
+                <div class="h-16"></div>
+                ${screenHTML}
+            `;
+        }
+
+        const app = {
+            flashcardsMode: (mode) => {
+                appState.mode = mode;
+                appState.currentScreen = 'flashcards';
+                renderApp();
+            },
+            createDeck: () => {
+                const name = prompt('Deck name:');
+                if (name) {
+                    const newDeck = {
+                        id: Date.now().toString(),
+                        name,
+                        description: prompt('Description:') || '',
+                        cards: []
+                    };
+                    appState.decks.push(newDeck);
+                    storage.setDecks(appState.decks);
+                    renderApp();
+                }
+            },
+            viewDeck: (deckId) => {
+                appState.selectedDeck = appState.decks.find(d => d.id === deckId);
+                appState.mode = 'view';
+                appState.currentScreen = 'flashcards';
+                renderApp();
+            },
+            deleteDeck: (deckId) => {
+                if (confirm('Delete this deck?')) {
+                    appState.decks = appState.decks.filter(d => d.id !== deckId);
+                    storage.setDecks(appState.decks);
+                    renderApp();
+                }
+            },
+        };
+
+        function switchScreen(screen) {
+            appState.currentScreen = screen;
+            if (screen === 'flashcards') appState.mode = 'list';
+            renderApp();
+        }
+
+        function toggleTheme() {
+            appState.theme = appState.theme === 'light' ? 'dark' : 'light';
+            storage.setTheme(appState.theme);
+            document.documentElement.setAttribute('data-theme', appState.theme);
+            renderApp();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+
+        window.app = app;
+        window.switchScreen = switchScreen;
+        window.toggleTheme = toggleTheme;
+    </script>
+</body>
+</html>
